@@ -26,8 +26,15 @@
   ],
   "shortcuts": [
     {
-      "name": "Archive",
-      "url": "/daily/?utm_source=pwa"
+      "name": "Daily Archive",
+      "short_name": "Archive",
+      "url": "/daily/?utm_source=pwa",
+      "icons": [{"src": "/static/shortcut-daily.png", "type": "image/png", "sizes": "96x96"}]
+    },
+    {
+      "name": "Top 10",
+      "url": "/?utm_source=pwa#filter=10",
+      "icons": [{"src": "/static/shortcut-top.png", "type": "image/png", "sizes": "96x96"}]
     }
   ]
 }

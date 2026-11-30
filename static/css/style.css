@@ -252,6 +252,16 @@ footer li, footer li a {
     font-size: 1.1em;
 }
 
+/* Clicking the current sort key again reverses it, so show its order */
+.sort-dropdown .active > a::after {
+    font-family: FontAwesome;
+    content: "\f161";  /* fa-sort-amount-desc */
+    margin-left: 6px;
+}
+.sort-dropdown[data-order="asc"] .active > a::after {
+    content: "\f160";  /* fa-sort-amount-asc */
+}
+
 /* Dark mode */
 html[data-theme="dark"] body {
     background-color: #1a1a1a;

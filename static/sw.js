@@ -25,7 +25,9 @@ self.addEventListener('fetch', event => {
 
 self.addEventListener('notificationclick', event => {
     event.notification.close();
-    const url = new URL(event.notification.data, location.origin).href;
+    const {page, comments} = event.notification.data;
+    if (event.action === 'comments') return event.waitUntil(clients.openWindow(comments));
+    const url = new URL(page, location.origin).href;
     // Jump to the story in a tab already on that page, or open one
     event.waitUntil(clients.matchAll({type: 'window'}).then(tabs => {
         const tab = tabs.find(client => pageKey(client.url) === pageKey(url));
@@ -51,13 +53,21 @@ const pageKey = href => {
 async function networkFirst(event) {
     const key = pageKey(event.request.url);
     const network = fetch(event.request);
-    event.waitUntil(network.then(response => response.ok && put(PAGES, key, response.clone(), 30)).catch(() => {}));
+    const saved = network.then(response => response.ok && put(PAGES, key, response.clone(), 30));
+    event.waitUntil(saved.catch(() => {}));
     try {
         // Server errors and slow responses fall back to the last saved copy
         const fresh = network.then(response => response.status < 500 ? response : Promise.reject());
-        return await Promise.race([fresh, new Promise((_, reject) => setTimeout(reject, 3000))]);
+        return await Promise.race([fresh, new Promise((_, reject) => setTimeout(reject, 5000))]);
     } catch {
-        return await caches.match(key, {cacheName: PAGES}) || network;
+        const cached = await caches.match(key, {cacheName: PAGES});
+        if (!cached) return network;
+        // Once a different copy is saved, reload the page into it; comparing ETags stops reloading over the same copy
+        event.waitUntil(saved.then(() => network)
+            .then(response => response.ok && response.headers.get('etag') !== cached.headers.get('etag')
+                && self.clients.get(event.resultingClientId))
+            .then(client => client && client.postMessage('reload')).catch(() => {}));
+        return cached;
     }
 }
 
