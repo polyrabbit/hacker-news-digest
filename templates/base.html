@@ -17,9 +17,10 @@
         <link href="/static/css/bootstrap.min.css" rel="stylesheet">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.2.0/css/font-awesome.css" integrity="sha512-YTuMx+CIxXa1l+j5aDPm98KFbVcYFNhlr2Auha3pwjHCF1lLbY9/ITQQlsUzdM1scW45kHC5KNib4mNa1IFvJg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
         <script>
-            // Apply saved theme immediately to prevent flash of wrong theme
+            // Apply the theme immediately to prevent a flash: the user's explicit choice wins, otherwise follow the system
             (function() {
-                var theme = localStorage.getItem('theme') || 'light';
+                var theme = localStorage.getItem('theme') ||
+                    (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
                 document.documentElement.setAttribute('data-theme', theme);
             })();
         </script>
@@ -91,13 +92,14 @@
                         {% endif %}
                     </ul>
                 </li>
-                <li class="sort-dropdown">
+                {# Defaults to HN rank and All, until a hash or click picks otherwise #}
+                <li class="sort-dropdown" data-order="asc">
                     <a class="dropdown-toggle" data-toggle="dropdown" aria-expanded="true" href="#">
                         Sort
                         <span class="caret"></span>
                     </a>
                     <ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenu1">
-                        <li role="presentation"><a role="menuitem" tabindex="-1" href="#"
+                        <li role="presentation" class="active"><a role="menuitem" tabindex="-1" href="#"
                                                    data-sort="rank">HN rank</a>
                         </li>
                         <li role="presentation"><a role="menuitem" tabindex="-1" href="#"
@@ -124,7 +126,7 @@
                         <li role="presentation"><a role="menuitem" tabindex="-1" href="#"
                                                    data-top="{{ news_list|length / 2 }}">Top 50%</a>
                         </li>
-                        <li role="presentation"><a role="menuitem" tabindex="-1" href="#"
+                        <li role="presentation" class="active"><a role="menuitem" tabindex="-1" href="#"
                                                    data-top="-1">All</a></li>
                     </ul>
                 </li>
@@ -317,10 +319,10 @@
                     <span class="caret"></span>
                 </a>
                 <ul class="dropdown-menu" role="menu" aria-labelledby="dropdownMenu3">
-                    <li role="presentation">
+                    <li role="presentation"{% if lang == 'en' %} class="active"{% endif %}>
                         <a role="menuitem" href="{{ page_url(directory, 'en') }}">English</a>
                     </li>
-                    <li role="presentation">
+                    <li role="presentation"{% if lang == 'zh' %} class="active"{% endif %}>
                         <a role="menuitem" href="{{ page_url(directory, 'zh') }}">中文</a>
                     </li>
                 </ul>

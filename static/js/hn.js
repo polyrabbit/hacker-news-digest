@@ -7,22 +7,22 @@ if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('/sw.js');
 }
 
-// Theme toggle
-(function() {
-    var theme = document.documentElement.getAttribute('data-theme') || 'light';
-    // Set the correct icon: show moon when light (click to go dark), sun when dark (click to go light)
-    var icon = document.querySelector('#theme-toggle i');
-    if (icon) {
-        icon.className = theme === 'dark' ? 'fa fa-sun-o' : 'fa fa-moon-o';
-    }
-})();
-$('#theme-toggle').click(function(e) {
+// Theme toggle: the icon shows the theme a click switches to
+function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    $('#theme-toggle i').attr('class', theme === 'dark' ? 'fa fa-sun-o' : 'fa fa-moon-o');
+}
+applyTheme(document.documentElement.getAttribute('data-theme'));
+// Keep following the system scheme until the user picks a theme explicitly.
+// Use onchange because old Safari lacks addEventListener here, and the error would abort this script.
+matchMedia('(prefers-color-scheme: dark)').onchange = e => {
+    if (!localStorage.getItem('theme')) applyTheme(e.matches ? 'dark' : 'light');
+};
+$('#theme-toggle').click(e => {
     e.preventDefault();
-    var current = document.documentElement.getAttribute('data-theme') || 'light';
-    var next = current === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
     localStorage.setItem('theme', next);
-    $(this).find('i').toggleClass('fa-moon-o fa-sun-o');
 });
 
 function updateUrlHash(newParams) {
@@ -55,11 +55,18 @@ function applyAndRenderSort(sortBy, sortOrder = sortBy === 'rank' ? 'asc' : 'des
     const news = articles.filter(item => !isAd(item)).sort((a, b) => sign * (key(a) - key(b)) || sortKeys.rank(a) - sortKeys.rank(b));
     articles.forEach((item, index) => isAd(item) && news.splice(index, 0, item));  // Ads keep their slots
     $(news).insertBefore('.container > footer');
+    // Mark the current key, its order picks the arrow beside it
+    $('.sort-dropdown').attr('data-order', sortOrder)
+        .find('li').removeClass('active').has(`[data-sort="${sortBy}"]`).addClass('active');
     updateUrlHash({sort: sortBy, order: sortOrder});
 }
 
 function applyAndRenderFilter(topN) {
-    if (!topN || topN <= 0) {
+    const all = !(topN > 0);
+    // Mark the current choice, All carries -1
+    $('.filter-dropdown li').removeClass('active')
+        .filter((i, li) => parseInt($('a', li).data('top')) === (all ? -1 : topN)).addClass('active');
+    if (all) {
         $('article').show();
         return;
     }
@@ -91,12 +98,12 @@ function applyAndRenderFilter(topN) {
 
 function setupSortHandlers() {
     $('.sort-dropdown .dropdown-menu a').click(function () {
-        const sortBy = $(this).data('sort');
-        const hash = new URLSearchParams(location.hash.substring(1));
+        const sortBy = $(this).data('sort'), menu = $('.sort-dropdown');
         // Clicking the current key again reverses its order
-        const reversed = {asc: 'desc', desc: 'asc'}[hash.get('order')];
-        applyAndRenderSort(sortBy, hash.get('sort') === sortBy ? reversed : undefined);
-        $('.sort-dropdown').removeClass('open');
+        const reversed = menu.find('.active > a').data('sort') === sortBy
+            ? {asc: 'desc', desc: 'asc'}[menu.attr('data-order')] : undefined;
+        applyAndRenderSort(sortBy, reversed);
+        menu.removeClass('open');
         return false;
     });
 }
