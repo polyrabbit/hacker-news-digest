@@ -12,6 +12,10 @@ load_dotenv()
 DEBUG = os.getenv('DEBUG') == '1'
 
 site = 'https://hackernews.betacat.io'
+# Public endpoint of the Cloudflare AI Search instance indexing the site, DISABLE_SEARCH=1 leaves out the search box.
+# Only pages generated afterwards change, turn off the public endpoint to stop searches from older archives at once
+search_endpoint = '' if os.getenv('DISABLE_SEARCH') == '1' else \
+    os.getenv('SEARCH_ENDPOINT', 'https://search-hn.betacat.io')
 
 log_handlers = [logging.StreamHandler()]
 if os.getenv('SYSLOG_ADDRESS'):

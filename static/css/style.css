@@ -4,6 +4,11 @@
     }
 }
 
+/* Bootstrap rings a link on any focus, so a click leaves a dark box on it. Keep the ring only where the browser shows focus, as for the keyboard */
+:focus:not(:focus-visible) {
+    outline: none;
+}
+
 .nav > li > a:hover, .nav > li > a:focus {
     text-decoration: none;
     background-color: transparent;
@@ -190,30 +195,129 @@ footer li, footer li a {
     color: #777;
 }
 
-/* Day arrows flank the scroll-up button, the older day sits in the corner like a next page */
-#scrollUp, .day-nav {
-    bottom: 10px;
-    right: 12px;
-}
-
+/* Arrows of archives generated before the pager, read by the script to build one, kept out of the way until then */
 .day-nav {
+    display: none;
+}
+
+/* Days before and after, in line with the stories and spaced off the footer links. The label takes their colour */
+.day-pager {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 16px 5px;
+    padding: 0;
+    list-style: none;
+}
+
+.day-pager .next {
+    grid-column: 2;  /* Right even without a newer day */
+    text-align: right;
+}
+
+.day-pager a {
+    display: inline-block;
+    padding: 4px 0;
+    font-size: 0.9em;
+    text-decoration: none;
+}
+
+.day-pager a:hover span, .day-pager a:focus-visible span {
+    text-decoration: underline;
+}
+
+.day-pager a:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 4px;
+}
+
+.day-pager span {
+    display: block;
+    color: #428bca;
+    font-size: 1.2em;
+}
+
+/* Back to top, faint like the old one so the text under it still shows, ringed by how far the page has been read */
+.scroll-top {
     position: fixed;
-    z-index: 1;
-    display: flex;
-    gap: 6px;
+    right: 12px;
+    bottom: 10px;
+    z-index: 10;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #333;
+    opacity: 0;
+    visibility: hidden;  /* Out of reach of clicks and the Tab key too */
+    transform: translateY(8px);
+    transition: opacity 0.2s, transform 0.2s, visibility 0.2s;
 }
 
-.day-nav .older {
-    order: 1;
-}
-
-.day-nav a, #scrollUp {
-    color: inherit;
+.scroll-top.visible {
     opacity: 0.4;
+    visibility: visible;
+    transform: none;
 }
 
-.day-nav a:hover, #scrollUp:hover {
+.scroll-top.visible:hover, .scroll-top.visible:focus {
     opacity: 1;
+    outline: none;
+}
+
+.scroll-top svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);  /* Start filling at the top */
+}
+
+.scroll-top circle {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+}
+
+.scroll-top .scroll-disc {
+    fill: currentColor;
+    stroke: none;
+}
+
+.scroll-track {
+    stroke-opacity: 0.25;
+}
+
+/* The accent only shows once the button is reached for */
+.scroll-top:hover .scroll-progress, .scroll-top:focus .scroll-progress {
+    stroke: #fd6c6c;
+}
+
+.scroll-top .fa {
+    position: relative;
+    color: #fff;
+    font-size: 15px;
+}
+
+/* On narrow screens the footer runs under the button, leave it room at the end of the page */
+@media (max-width: 767px) {
+    .container > footer {
+        padding-bottom: 60px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scroll-top {
+        transition: none;
+    }
+}
+
+@media print {
+    .scroll-top {
+        display: none;
+    }
 }
 
 .github-corner:hover .octo-arm {
@@ -247,9 +351,112 @@ footer li, footer li a {
 }
 
 /* Navbar toggle icons */
-#theme-toggle a, #lang-toggle a, #notify-toggle a {
+#theme-toggle a, #lang-toggle a, #notify-toggle a, #search-toggle a {
     cursor: pointer;
     font-size: 1.1em;
+}
+
+/* Site search, laid out like the stories it finds */
+#search-modal .modal-dialog {
+    margin-top: 10vh;
+}
+
+#search-modal .modal-content {
+    overflow: hidden;
+}
+
+#search-modal form {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 16px;
+    border-bottom: 1px solid #eee;
+    color: #999;
+}
+
+/* 16px keeps iOS from zooming in on focus */
+#search-modal input {
+    height: 52px;
+    padding: 0 8px;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+    font-size: 16px;
+}
+
+.search-status {
+    padding: 10px 16px;
+    color: #777;
+}
+
+.search-status:empty {
+    display: none;
+}
+
+.search-results {
+    max-height: 60vh;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+/* Dim the last results while newer ones load */
+.search-results[aria-busy] {
+    opacity: 0.5;
+}
+
+.search-results a {
+    display: block;
+    padding: 10px 16px;
+    border-top: 1px solid #eee;
+    color: inherit;
+    text-decoration: none;
+}
+
+.search-results a:hover, .search-results a:focus {
+    background-color: #f7f7f7;
+    outline: none;
+}
+
+.search-result-title {
+    display: block;
+    color: #428bca;
+    font-size: 1.15em;
+}
+
+.search-results a:visited .search-result-title {
+    color: #888;
+}
+
+.search-result-meta {
+    display: block;
+    margin: 2px 0;
+    color: #777;
+    font-size: 0.9em;
+}
+
+.search-result-meta > span:not(:last-of-type)::after {
+    content: '|';
+    margin: 0 4px;
+    color: #ddd;
+}
+
+.search-result-meta .fa-chevron-up {
+    color: #fd6c6c;
+}
+
+.search-result-summary {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.search-results mark {
+    padding: 0;
+    background-color: rgba(253, 108, 108, 0.25);
+    color: inherit;
 }
 
 /* Clicking the current sort key again reverses it, so show its order */
@@ -276,6 +483,15 @@ html[data-theme="dark"] .navbar-brand:hover {
 html[data-theme="dark"] .navbar-brand small {
     color: #999;
 }
+
+html[data-theme="dark"] .scroll-top {
+    color: #d4d4d4;
+}
+
+html[data-theme="dark"] .scroll-top .fa {
+    color: #1a1a1a;
+}
+
 
 html[data-theme="dark"] .navbar-toggle .icon-bar {
     background-color: #aaa;
@@ -399,4 +615,42 @@ html[data-theme="dark"] .tooltip.top .tooltip-arrow {
 
 html[data-theme="dark"] .tooltip.bottom .tooltip-arrow {
     border-bottom-color: #444;
+}
+
+html[data-theme="dark"] #search-modal .modal-content,
+html[data-theme="dark"] #search-modal form,
+html[data-theme="dark"] .search-results a {
+    border-color: #333;
+}
+
+html[data-theme="dark"] #search-modal input {
+    color: #d4d4d4;
+    color-scheme: dark;
+}
+
+html[data-theme="dark"] #search-modal .close {
+    color: #ccc;
+    text-shadow: none;
+}
+
+html[data-theme="dark"] .search-results a:hover,
+html[data-theme="dark"] .search-results a:focus {
+    background-color: #2a2a2a;
+}
+
+html[data-theme="dark"] .search-result-title, html[data-theme="dark"] .day-pager span {
+    color: #6db3f2;
+}
+
+html[data-theme="dark"] .search-results a:visited .search-result-title {
+    color: #8a7eb8;
+}
+
+html[data-theme="dark"] .search-result-meta,
+html[data-theme="dark"] .search-status {
+    color: #999;
+}
+
+html[data-theme="dark"] .search-result-meta > span:not(:last-of-type)::after {
+    color: #444;
 }

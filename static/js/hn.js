@@ -150,19 +150,78 @@ $(function () {
     }
 });
 
-// We don't need to wait for the document.ready event, that costs a lot of time.
-$.scrollUp({
-    scrollTrigger: '<i class="fa fa-chevron-circle-up fa-3x" id="scrollUp"></i>',
-    scrollTitle: 'Scroll to top'
+// Back to top, ringed by how far the page has been read. Built here, so archives generated before it get it too.
+// The dash runs just over the ring's 2πr, as Chrome scales one by pathLength to short of it and leaves a gap when full
+const RING = 126;
+const scrollTop = $(`<button type="button" class="scroll-top" title="Back to top" aria-label="Back to top">
+    <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="scroll-track" cx="22" cy="22" r="20"></circle>
+        <circle class="scroll-progress" cx="22" cy="22" r="20" stroke-dasharray="${RING}"></circle>
+        <circle class="scroll-disc" cx="22" cy="22" r="16"></circle></svg>
+    <i class="fa fa-arrow-up" aria-hidden="true"></i></button>`).appendTo('body');
+const scrollProgress = scrollTop.find('.scroll-progress')[0];
+let scrollFrame = 0;
+function renderScroll() {
+    scrollFrame = 0;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    scrollProgress.style.strokeDashoffset = max > 0 ? RING * Math.max(1 - scrollY / max, 0) : 0;
+    scrollTop.toggleClass('visible', scrollY > innerHeight / 2);
+}
+// At most once a frame, and passive so scrolling never waits on it
+const scheduleScroll = () => scrollFrame || (scrollFrame = requestAnimationFrame(renderScroll));
+addEventListener('scroll', scheduleScroll, {passive: true});
+addEventListener('resize', scheduleScroll);
+renderScroll();
+scrollTop.click(() => scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}));
+
+// Archives generated with arrows beside the old scroll-up button get the pager of newer pages instead
+const legacyDays = $('.day-nav');
+if (legacyDays.find('a').length && !$('.day-pager').length) {
+    const pager = $('<ul class="day-pager">');
+    legacyDays.find('a').each((i, a) => {
+        const newer = $(a).hasClass('newer'), day = a.title.replace('Archive of ', '');
+        pager.append($('<li>').addClass(newer ? 'previous' : 'next').append($('<a>')
+            .attr({href: a.href, rel: newer ? 'prev' : 'next', title: `${a.title} (${newer ? '←' : '→'})`})
+            .text(newer ? '← Newer' : 'Older →').append($('<span>').text(day))));
+    });
+    $('<nav aria-label="Archive days">').append(pager).prependTo('.container > footer');
+}
+legacyDays.remove();
+
+// Arrow keys step through the days, unless typing, in a dialog or with a modifier held
+$(document).keydown(e => {
+    const side = {ArrowLeft: 'previous', ArrowRight: 'next'}[e.key];
+    if (!side || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || $('body').hasClass('modal-open')
+        || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    const link = $(`.day-pager .${side} a`)[0];
+    if (link) location.href = link.href;
 });
-// Sit between the day arrows; archives rendered before them keep it floating alone
-$('#scrollUp').appendTo('.day-nav').css('position', '');
-// submit time humanize
+// Submit times read like "3 hours ago", as humanize-duration did with largest: 1 and round: true. The time is split
+// into units, then rounded from the smallest unit up, each carried into the next larger one, down to a single unit
+const timeUnits = [['year', 31557600000], ['month', 2629800000], ['week', 604800000], ['day', 86400000],
+    ['hour', 3600000], ['minute', 60000], ['second', 1000]];
+const relativeTime = new Intl.RelativeTimeFormat('en', {numeric: 'always'});
+function timeAgo(ms) {
+    ms = Math.abs(ms);
+    const counts = timeUnits.map(([, size], i) => {
+        const count = i === timeUnits.length - 1 ? ms / size : Math.floor(ms / size);
+        ms -= count * size;
+        return count;
+    });
+    const first = Math.max(0, counts.findIndex(count => count));
+    for (let i = counts.length - 1; i > 0; i--) {
+        counts[i] = Math.round(counts[i]);
+        const ratio = timeUnits[i - 1][1] / timeUnits[i][1];
+        if (counts[i] % ratio === 0 || i > first) {
+            counts[i - 1] += counts[i] / ratio;
+            counts[i] = 0;
+        }
+    }
+    counts[0] = Math.round(counts[0]);
+    const i = counts.findIndex(count => count);
+    return i < 0 ? relativeTime.format(-0, 'second') : relativeTime.format(-counts[i], timeUnits[i][0]);
+}
 $('.last-updated').each((index, item) => {
-    $(item).find('span').text(humanizeDuration(new Date() - new Date($(item).data('submitted')), {
-        largest: 1,
-        round: true
-    }) + ' ago')
+    $(item).find('span').text(timeAgo(new Date() - new Date($(item).data('submitted'))));
 });
 // last-updated tooltip
 $(function () {
@@ -206,7 +265,9 @@ if (!('Notification' in window && 'serviceWorker' in navigator && 'showNotificat
         const hot = hotStories(new DOMParser().parseFromString(html, 'text/html'));
         const fresh = hot.filter((i, item) => !notified.has($(item).find('.post-url').attr('href')));
         console.debug(`Story poll found ${hot.length} stories over ${HOT} points, ${fresh.length} to notify`);
-        fresh.each((i, item) => {
+        // Phones list each notification apart, and a burst of them may get the site flagged as spam by Chrome.
+        // So send a few a round, top ranked first; the rest may come in later rounds
+        fresh.slice(0, 3).each((i, item) => {
             $(item).find('[hidden]').remove();  // English originals of a translated page, text() would join them in
             const link = $(item).find('.post-url'), url = link.attr('href'), id = $(item).find('h3').attr('id');
             const comments = $(item).find('.comment a').attr('href');
@@ -277,6 +338,7 @@ $('.share-icon .copy-link').click(function (e) {
 // Archives generated before the Share menu still carry a plain Share link
 $('.share-icon .share-image, .share-icon:not(.dropdown) > a').click(function (e) {
     e.preventDefault();
+    if (!window.QRCode || !window.modernScreenshot) return;  // Loaded async, so they may be late or blocked
     const card = $(this).closest('.post-item').clone().addClass('share-card').appendTo('body');
     const time = card.find('.last-updated');
     time.text(time.data('submitted').slice(0, 10));  // A relative time goes stale in an image
@@ -291,3 +353,180 @@ $('.share-icon .share-image, .share-icon:not(.dropdown) > a').click(function (e)
         timeout: 3000,
     })).then(PreviewImage).finally(() => card.remove());
 });
+
+// Site search over the AI Search index of the pages. Each query is billed, so one is only sent on Enter
+const searchModal = $('#search-modal');
+if (searchModal.length) {
+    const form = searchModal.find('form'), input = form.find('input'), status = searchModal.find('.search-status'),
+        results = searchModal.find('.search-results'), {endpoint, lang, site} = form.data();
+    const cache = new Map();
+    let controller;
+
+    // Open the connection while the user heads for the search, so a slow network does not add it to the first query
+    const warmUp = () => $('<link rel="preconnect" crossorigin>').attr('href', endpoint).appendTo('head');
+    $('#search-toggle').one('mouseenter focusin touchstart', warmUp);
+    searchModal.one('show.bs.modal', warmUp);
+
+    // What had the focus before the search opened, and a story on this very page to jump to once it closes
+    let opener, target;
+    // Opening is local, so the click answers at once whatever the network. Until Bootstrap loads the link searches
+    // with Google, and as dialogs cannot stack, none opens over another, e.g. the image preview
+    const open = e => {
+        if (!$.fn.modal) return;
+        e.preventDefault();
+        if ($('body').hasClass('modal-open')) return;
+        opener = document.activeElement;
+        searchModal.modal('show');
+    };
+    // The title names the Mac shortcut, other systems use Ctrl
+    if (!/Mac|iPhone|iPad/.test(navigator.platform)) {
+        $('#search-toggle a').attr('title', (i, title) => title.replace('⌘K', 'Ctrl+K'));
+    }
+    $('#search-toggle').click(open);
+    $(document).keydown(e => {
+        if (e.key === 'k' && (e.metaKey || e.ctrlKey)) open(e);
+    });
+    searchModal.on('shown.bs.modal', () => input.trigger('focus').select());
+    // The modal locks scrolling, so the jump waits for it to close. A story hidden by the Top N filter shows all again
+    searchModal.on('hidden.bs.modal', () => {
+        if (!target) return opener.focus();
+        if ($(document.getElementById(target)).closest('article').is(':hidden')) applyAndRenderFilter(-1);
+        location.hash = target;
+        target = null;
+    });
+    status.text('Press Enter to search all archived stories');
+
+    form.submit(e => {
+        e.preventDefault();
+        search(input.val().trim());
+    });
+    status.on('click', '.search-retry', e => {
+        e.preventDefault();
+        search(input.val().trim());
+    });
+    results.on('click', 'a', function (e) {
+        if (this.pathname !== location.pathname) return;
+        e.preventDefault();
+        target = decodeURIComponent(this.hash.slice(1));
+        searchModal.modal('hide');
+    });
+
+    async function search(query) {
+        if (!query) return;
+        if (controller) controller.abort();  // A newer query wins
+        const current = controller = new AbortController(), timer = setTimeout(() => current.abort(), 15000);
+        results.attr('aria-busy', true);
+        status.html(`<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Searching…`);
+        try {
+            if (!cache.has(query)) cache.set(query, await fetchStories(query, current.signal));
+            render(cache.get(query), query);
+        } catch (err) {
+            if (current !== controller) return;  // Superseded, the newer query renders
+            console.warn('Search failed', err);
+            const web = `https://www.google.com/search?q=${encodeURIComponent(`site:${site} ${query}`)}`;
+            status.html(`Search failed, <a href="#" class="search-retry">try again</a> or <a href="${web}" target="_blank">search with Google</a>`);
+        } finally {
+            clearTimeout(timer);
+            if (current === controller) results.removeAttr('aria-busy');
+        }
+    }
+
+    async function fetchStories(query, signal) {
+        const response = await fetch(`${endpoint}/search`, {
+            method: 'POST',
+            // A JSON body sent as plain text needs no CORS preflight, which saves a round trip on slow networks
+            headers: {'Content-Type': 'text/plain;charset=UTF-8'},
+            body: JSON.stringify({
+                messages: [{role: 'user', content: query}],
+                // Each language has its own pages, and Chinese ones are named zh
+                ai_search_options: {retrieval: {max_num_results: 10, filters: {filename: lang === 'zh' ? 'zh' : {$ne: 'zh'}}}},
+            }),
+            signal,
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const {result} = await response.json();
+        const terms = query.toLowerCase().split(/\s+/).filter(Boolean), seen = new Set(), stories = [];
+        const hit = story => terms.some(term => `${story.title} ${story.summary}`.toLowerCase().includes(term));
+        for (const chunk of result.chunks) {
+            // A chunk holds a few stories, those with the words searched for are what matched it
+            const parsed = parseStories(chunk.text), hits = parsed.filter(hit);
+            // The front page repeats stories of the archives, and a story can span chunks
+            for (const story of hits.length ? hits : parsed.slice(0, 1)) {
+                if (!seen.has(story.url)) stories.push(story);
+                seen.add(story.url);
+            }
+        }
+        // Stories with the words searched for go first, the rest only matched in meaning. The sort is stable
+        return stories.sort((a, b) => hit(b) - hit(a));
+    }
+
+    // Pages are indexed as Markdown, a story starts at its title heading. Text before the first heading is
+    // the end of a story cut off by the chunking, and a story without its permalink cannot be linked to.
+    // The permalink is the first link to a daily page of this site, a link of the story elsewhere may look alike
+    const permalinkPattern = new RegExp(`\\]\\((https?://${site.replaceAll('.', '\\.')}/daily/(\\d{4}-\\d{2}-\\d{2})/(?:zh)?#([^)\\s]+))\\)`);
+    function parseStories(markdown) {
+        return markdown.split(/^### /m).slice(1).map(block => {
+            const heading = block.split('\n')[0].match(/^\[(.*)\]\((\S+)\)\s*$/);
+            const permalink = block.match(permalinkPattern);
+            if (!heading || !permalink) return null;
+            const url = new URL(permalink[1]), slug = decodeURIComponent(permalink[3]);
+            // The meta line, with links to HN, and the Share menu and image come first, then the summary, the translated
+            // one before its English original. Summaries quoted from a page may carry links of their own
+            const summary = block.split(/\n\s*\n/).slice(1).map(p => p.trim())
+                .find(p => p && !/\]\(https:\/\/news\.ycombinator\.com\/|^\* |^\[? *!\[/.test(p)) || '';
+            return {
+                title: shownTitle(plain(heading[1]), slug),
+                url: url.pathname + url.hash,  // Stay on this origin, e.g. a local preview
+                date: permalink[2],
+                score: (block.match(/^\s*(\d+) \[/m) || [])[1],
+                comments: (block.match(/\[ (\d+) \]\(https:\/\/news\.ycombinator\.com\/item/) || [])[1],
+                host: hostOf(heading[2]),
+                summary: plain(summary),
+            };
+        }).filter(Boolean);
+    }
+
+    const plain = markdown => markdown.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/\\(.)/g, '$1').replace(/\s+/g, ' ').trim();
+    const squash = s => s.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const hostOf = href => {
+        try {
+            return new URL(href).hostname.replace(/^www\./, '');
+        } catch (e) {
+            return '';
+        }
+    };
+
+    // A translated title runs into its hidden English original, which is what the slug is made of.
+    // What precedes the original is the translation, unless it is only punctuation like an opening quote
+    function shownTitle(title, slug) {
+        const original = squash(slug);
+        for (let i = title.length - 1; i > 0; i--) {
+            if (squash(title.slice(i)) !== original) continue;
+            const translated = title.slice(0, i).trim();
+            return /[\p{L}\p{N}]/u.test(translated) ? translated : title;
+        }
+        return title;
+    }
+
+    const escapeHtml = s => $('<div>').text(s).html();
+    // Words searched for are marked. The raw text is split at them, so a match never cuts into an escaped character
+    const highlight = (s, query) => s
+        .split(new RegExp(`(${query.split(/\s+/).map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'i'))
+        .map((part, i) => i % 2 ? `<mark>${escapeHtml(part)}</mark>` : escapeHtml(part)).join('');
+
+    function render(stories, query) {
+        status.text(stories.length ? '' : 'No stories found');
+        results.html(stories.map(story => `
+            <li><a href="${escapeHtml(story.url)}">
+                <span class="search-result-title">${highlight(story.title, query)}</span>
+                <span class="search-result-meta">
+                    <span><i class="fa fa-calendar-o"></i> ${story.date}</span>
+                    ${story.score ? `<span><i class="fa fa-chevron-up"></i> ${story.score}</span>` : ''}
+                    ${story.comments ? `<span><i class="fa fa-comments"></i> ${story.comments}</span>` : ''}
+                    ${story.host ? `<span>${escapeHtml(story.host)}</span>` : ''}
+                </span>
+                <span class="search-result-summary">${highlight(story.summary, query)}</span>
+            </a></li>`).join(''));
+    }
+}

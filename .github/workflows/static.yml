@@ -131,6 +131,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SYSLOG_ADDRESS: ${{ secrets.SYSLOG_ADDRESS }}
+          DISABLE_SEARCH: ${{ vars.DISABLE_SEARCH }}  # Set the repository variable to 1 to hide the site search
         if: ${{ github.event_name == 'push' || endswith(github.run_id, '3') || endswith(github.run_id, '6') || endswith(github.run_id, '9') }}
 
       - name: Generate Home Page
@@ -140,6 +141,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           SYSLOG_ADDRESS: ${{ secrets.SYSLOG_ADDRESS }}
+          DISABLE_SEARCH: ${{ vars.DISABLE_SEARCH }}
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

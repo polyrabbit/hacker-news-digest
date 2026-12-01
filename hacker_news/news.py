@@ -116,6 +116,9 @@ class News:
                 return self.cache.summary, self.cache.get_summary_model()
             logger.info(
                 f'No need to summarize since we have a small text of size {len(content)}')
+            # Quoted as is, so skip a text of mostly symbols, likely ASCII art like the Advent of Code calendar
+            if len(re.findall(r'[^\W\d_]', content)) * 2 < len(re.findall(r'[^\w\s]', content)):
+                content = ''
             return content, Model.FULL
 
         summary = self.summarize_by_openai(content)

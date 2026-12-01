@@ -38,9 +38,11 @@ setcron:
 
 minify_static:
 	@which minify > /dev/null || { sudo apt-get update; sudo apt-get install --no-install-recommends --yes minify; }
-	minify -v --type=text/html --html-keep-document-tags --html-keep-quotes --html-keep-end-tags -r output --match='index' -o .
-	minify -v --type=text/css -r output --match='style' -o .
-	minify -v --type=application/javascript -r output --match='hn' -o .
+	# --match is a glob over the whole file name, so name the files in full. Keep whitespace, as the separators
+	# in a story's meta line come from CSS and dropping the spaces around them would shift the line
+	minify -v --type=text/html --html-keep-document-tags --html-keep-quotes --html-keep-end-tags --html-keep-whitespace -r output --match=index.html --match=zh.html -o .
+	minify -v --type=text/css -r output --match='style*.css' -o .
+	minify -v --type=application/javascript -r output --match='hn*.js' -o .
 
 cssname = $(shell md5sum static/css/style.css | cut -c1-10)
 jsname = $(shell md5sum static/js/hn.js | cut -c1-10)

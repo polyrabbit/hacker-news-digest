@@ -80,6 +80,8 @@
                 <li class="dropdown">
                     <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">Archive<span class="caret"></span></a>
                     <ul class="dropdown-menu" id="daily-links-menu">
+                        <li{% if not date %} class="active"{% endif %}><a href="{{ page_url('', lang) }}">Front page</a></li>
+                        <li class="divider"></li>
                         {% for link in daily_links[:7] %}
                             <li{% if link == date|string %} class="active"{% endif %}><a href="{{ page_url('daily/' ~ link ~ '/', lang) }}">{{ link }}</a></li>
                         {% endfor %}
@@ -131,6 +133,14 @@
                     </ul>
                 </li>
                 {# Titles sit on the links, so they also name the icon-only links for screen readers #}
+                {% if config.search_endpoint %}
+                    {# A web search of the site until the script takes the click over, e.g. on a slow network #}
+                    <li id="search-toggle">
+                        <a href="https://www.google.com/search?q=site%3A{{ config.site.split('//')[1] }}" title="Search archived stories (⌘K)">
+                            <i class="fa fa-search" aria-hidden="true"></i>
+                        </a>
+                    </li>
+                {% endif %}
                 <li id="lang-toggle">
                     <a href="{{ page_url(directory, 'en' if lang == 'zh' else 'zh') }}" title="{{ 'English' if lang == 'zh' else '中文' }}">
                         <i class="fa fa-language" aria-hidden="true"></i>
@@ -151,19 +161,6 @@
                 {% endif %}
             </ul>
         </div>
-    </nav>
-    {# Neighbours come from the published dates, so missing and pruned days are skipped #}
-    {% set older = daily_links|select('lt', date|string)|max if date else daily_links|first %}
-    {% set newer = daily_links|select('gt', date|string)|min if date %}
-    <nav class="day-nav">
-        {% if date %}
-            <a class="newer" rel="prev" href="{{ page_url('daily/' ~ newer ~ '/' if newer else '', lang) }}"
-               title="{{ 'Archive of ' ~ newer if newer else 'Front page' }}"><i class="fa fa-chevron-circle-left fa-3x"></i></a>
-        {% endif %}
-        {% if older %}
-            <a class="older" rel="next" href="{{ page_url('daily/' ~ older ~ '/', lang) }}"
-               title="Archive of {{ older }}"><i class="fa fa-chevron-circle-right fa-3x"></i></a>
-        {% endif %}
     </nav>
     {# A summary in one language, only the original of a non-LLM summary is trusted HTML #}
     {% macro summary_div(news, summary, lang=none, hidden=false) %}
@@ -228,14 +225,24 @@
                         <span>{{ news.comhead }}</span>
                     </span>
                 {% endif %}
-                {# Only LLM summaries need escaping, the rest are quoted from the page #}
-                {% set by_llm = news.summarized_by.need_escape() -%}
-                <span class="summary-model" title="{{ 'Summarized by ' ~ news.summarized_by.value if by_llm else 'Quoted from the page' }}">
-                    <i class="fa {{ 'fa-magic' if by_llm else 'fa-quote-left' }}"></i>
-                    <span>
-                        {{ news.summarized_by.value }}
+                {% if news.summary %}
+                    {# Only LLM summaries need escaping, the rest are quoted from the page #}
+                    {% set by_llm = news.summarized_by.need_escape() -%}
+                    <span class="summary-model" title="{{ 'Summarized by ' ~ news.summarized_by.value if by_llm else 'Quoted from the page' }}">
+                        <i class="fa {{ 'fa-magic' if by_llm else 'fa-quote-left' }}"></i>
+                        <span>
+                            {{ news.summarized_by.value }}
+                        </span>
                     </span>
-                </span>
+                {% endif %}
+                {% if translated_title != news.title or translated_summary != news.summary %}
+                    <span class="original-toggle">
+                        <button type="button" title="English original" aria-pressed="false">
+                            <i class="fa fa-language" aria-hidden="true"></i>
+                            English
+                        </button>
+                    </span>
+                {% endif %}
                 {% set share_url = story_url(news, lang) %}
                 <span class="share-icon dropdown">
                     <a href="#" title="Share" data-toggle="dropdown" role="button" aria-haspopup="true">
@@ -257,14 +264,7 @@
                         </li>
                     </ul>
                 </span>
-                {% if translated_title != news.title or translated_summary != news.summary %}
-                    <span class="original-toggle">
-                        <button type="button" title="English original" aria-pressed="false">
-                            <i class="fa fa-language" aria-hidden="true"></i>
-                            English
-                        </button>
-                    </span>
-                {% endif %}
+                {# Keep comments last for easy access, as many users enjoy reading them. #}
                 {% if news.comment_url %}
                     <span class="comment" title="Comments">
                         <a href="{{ news.comment_url }}" rel="comment" target="_blank">
@@ -312,6 +312,25 @@
     {% endfor %}
 
     <footer>
+        {# Neighbours come from the published dates, so missing and pruned days are skipped #}
+        {% set older = daily_links|select('lt', date|string)|max if date else daily_links|first %}
+        {% set newer = daily_links|select('gt', date|string)|min if date %}
+        {% set newer_url = page_url('daily/' ~ newer ~ '/' if newer else '', lang) %}
+        {% set newer_title = 'Archive of ' ~ newer if newer else 'Front page' %}
+        {% set older_url = page_url('daily/' ~ older ~ '/', lang) if older %}
+        {# Reading on to the end of a day leads to the day before; inside the footer, as sorting puts stories before it #}
+        {% if date or older %}
+            <nav aria-label="Archive days">
+                <ul class="day-pager">
+                    {% if date %}
+                        <li class="previous"><a rel="prev" href="{{ newer_url }}" title="{{ newer_title }} (←)">&larr; Newer<span>{{ newer or 'Front page' }}</span></a></li>
+                    {% endif %}
+                    {% if older %}
+                        <li class="next"><a rel="next" href="{{ older_url }}" title="Archive of {{ older }} (→)">Older &rarr;<span>{{ older }}</span></a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        {% endif %}
         <ul class="list-inline text-center">
             <li class="dropdown" title="Translate">
                 <a class="dropdown-toggle" data-toggle="dropdown" aria-expanded="true" href="#">
@@ -369,11 +388,28 @@
 </div>
 <!-- End of the modal dialog -->
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/humanize-duration/3.27.3/humanize-duration.min.js" referrerpolicy="no-referrer"></script>
-<script src="https://cdn.jsdelivr.net/jquery.scrollup/2.4.0/jquery.scrollUp.min.js"></script>
+{% if config.search_endpoint %}
+    {# The UI is in English on every page, results follow the page language #}
+    <div class="modal fade" id="search-modal" tabindex="-1" role="dialog" aria-label="Search">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form role="search" data-endpoint="{{ config.search_endpoint }}" data-lang="{{ lang }}"
+                      data-site="{{ config.site.split('//')[1] }}">
+                    <i class="fa fa-search" aria-hidden="true"></i>
+                    <input type="search" name="q" class="form-control" autocomplete="off" enterkeyhint="search"
+                           aria-label="Search" placeholder="Search archived stories, e.g. open source, LLM">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">&times;</button>
+                </form>
+                <div class="search-status" role="status" aria-live="polite"></div>
+                <ol class="search-results"></ol>
+            </div>
+        </div>
+    </div>
+{% endif %}
+
 <script src="/static/js/hn.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/3.2.0/js/bootstrap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.js" referrerpolicy="no-referrer"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" referrerpolicy="no-referrer"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/3.2.0/js/bootstrap.min.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.js" referrerpolicy="no-referrer"></script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" referrerpolicy="no-referrer"></script>
 </body>
 </html>

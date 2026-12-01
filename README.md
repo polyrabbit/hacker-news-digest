@@ -19,6 +19,7 @@ It is a static site kept up to date, with daily archives and an RSS feed.
 * Videos and GitHub gists embedded inline
 * Sort by points, comment count or submission time, and filter the top N stories by points
 * Daily archives of past front pages
+* Search across the archives (<kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>K</kbd>), powered by [Cloudflare AI Search](https://developers.cloudflare.com/ai-search/)
 * RSS feed ([#14](https://github.com/polyrabbit/hacker-news-digest/issues/14), [#19](https://github.com/polyrabbit/hacker-news-digest/issues/19))
 * Chinese translation
 

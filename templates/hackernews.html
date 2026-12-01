@@ -3,9 +3,12 @@
 {% set title = 'Hacker News Summary'|translate(lang) ~ (' - ' ~ date if date else '') -%}
 {% set site = 'hackernews' -%}
 {% set path = page_url(directory, lang) -%}
+{# Search only shows up while it is enabled, so is only mentioned then #}
 {% set description = {
-    'en': 'Short AI summaries and images for Hacker News front page stories, kept up to date, with daily archives and an RSS feed.',
-    'zh': '为 Hacker News 首页文章配上 AI 生成的简短摘要和配图，持续更新，支持按日存档和 RSS 订阅。',
+    'en': 'Short AI summaries and images for Hacker News front page stories, kept up to date, with '
+          ~ ('searchable ' if config.search_endpoint else '') ~ 'daily archives and an RSS feed.',
+    'zh': '为 Hacker News 首页文章配上 AI 生成的简短摘要和配图，持续更新，支持按日存档'
+          ~ ('、存档搜索' if config.search_endpoint else '') ~ '和 RSS 订阅。',
 }[lang] -%}
 
 {% block head %}

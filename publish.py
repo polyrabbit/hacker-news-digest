@@ -131,12 +131,20 @@ def get_daily_links(lang='en'):
 
 
 def gen_sitemap():
-    urls = [page_url('', lang) for lang in PAGES]
-    urls += [page_url(f'daily/{link}/', lang) for lang in PAGES for link in get_daily_links(lang)]
+    # A crawler like AI Search only refetches a page whose lastmod moved. File times are no use, as hash_static
+    # rewrites every page; the front pages change on every run, and an archive is regenerated for
+    # updatable_within_days days after its date, then stays as it is
+    now = datetime.utcnow()
+    urls = [(page_url('', lang), now) for lang in PAGES]
+    for lang in PAGES:
+        for link in get_daily_links(lang):
+            settled = datetime.strptime(link, '%Y-%m-%d') + timedelta(days=config.updatable_within_days + 1)
+            urls.append((page_url(f'daily/{link}/', lang), min(now, settled)))
     with open(os.path.join(config.output_dir, 'sitemap.xml'), 'w') as fp:
         fp.write('<?xml version="1.0" encoding="UTF-8"?>\n'
                  '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
-        fp.writelines(f'<url><loc>{url}</loc></url>\n' for url in urls)
+        fp.writelines(f'<url><loc>{url}</loc><lastmod>{lastmod:%Y-%m-%dT%H:%M:%SZ}</lastmod></url>\n'
+                      for url, lastmod in urls)
         fp.write('</urlset>\n')
     logger.info(f'Written {len(urls)} urls to sitemap.xml')
 
