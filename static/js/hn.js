@@ -12,24 +12,6 @@ if ('serviceWorker' in navigator) {
         60 * 60 * 1000);
 }
 
-// Theme toggle: the icon shows the theme a click switches to
-function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    $('#theme-toggle i').attr('class', theme === 'dark' ? 'fa fa-sun-o' : 'fa fa-moon-o');
-}
-applyTheme(document.documentElement.getAttribute('data-theme'));
-// Keep following the system scheme until the user picks a theme explicitly.
-// Use onchange because old Safari lacks addEventListener here, and the error would abort this script.
-matchMedia('(prefers-color-scheme: dark)').onchange = e => {
-    if (!localStorage.getItem('theme')) applyTheme(e.matches ? 'dark' : 'light');
-};
-$('#theme-toggle').click(e => {
-    e.preventDefault();
-    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
-    localStorage.setItem('theme', next);
-});
-
 function updateUrlHash(newParams) {
     const params = new URLSearchParams(window.location.hash.substring(1));
     for (const [key, value] of Object.entries(newParams)) {
