@@ -37,6 +37,15 @@
     margin: 5px;
 }
 
+/* Keep the same margins while the iframe loads, so the measured ad width stays valid. */
+.post-item.ad:not(:has(ins iframe)) {
+    border: none;
+}
+
+.post-item.ad:has(ins[data-ad-status="unfilled"]) {
+    display: none;
+}
+
 .post-item .post-title {
     display: block;
     text-decoration: none;
@@ -351,9 +360,14 @@ footer li, footer li a {
 }
 
 /* Navbar toggle icons */
-#theme-toggle a, #lang-toggle a, #notify-toggle a, #search-toggle a {
+#lang-toggle a, #notify-toggle a, #search-toggle a {
     cursor: pointer;
     font-size: 1.1em;
+}
+
+/* Archives generated before the theme followed the system still carry its toggle, now without a handler */
+#theme-toggle {
+    display: none;
 }
 
 /* Site search, laid out like the stories it finds */
@@ -459,7 +473,7 @@ footer li, footer li a {
     color: inherit;
 }
 
-/* Clicking the current sort key again reverses it, so show its order */
+/* The current sort key, with an arrow for its order */
 .sort-dropdown .active > a::after {
     font-family: FontAwesome;
     content: "\f161";  /* fa-sort-amount-desc */
@@ -469,188 +483,194 @@ footer li, footer li a {
     content: "\f160";  /* fa-sort-amount-asc */
 }
 
-/* Dark mode */
-html[data-theme="dark"] body {
-    background-color: #1a1a1a;
-    color: #d4d4d4;
-}
+/* Dark mode follows the system, and its scheme also darkens scrollbars and native controls.
+   The :root prefix lifts each override over the light rules' hover and focus states */
+@media (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+    }
 
-html[data-theme="dark"] .navbar-brand,
-html[data-theme="dark"] .navbar-brand:hover {
-    color: #e0e0e0;
-}
+    :root body {
+        background-color: #1a1a1a;
+        color: #d4d4d4;
+    }
 
-html[data-theme="dark"] .navbar-brand small {
-    color: #999;
-}
+    :root .navbar-brand,
+    :root .navbar-brand:hover {
+        color: #e0e0e0;
+    }
 
-html[data-theme="dark"] .scroll-top {
-    color: #d4d4d4;
-}
+    :root .navbar-brand small {
+        color: #999;
+    }
 
-html[data-theme="dark"] .scroll-top .fa {
-    color: #1a1a1a;
-}
+    :root .scroll-top {
+        color: #d4d4d4;
+    }
 
+    :root .scroll-top .fa {
+        color: #1a1a1a;
+    }
 
-html[data-theme="dark"] .navbar-toggle .icon-bar {
-    background-color: #aaa;
-}
+    :root .navbar-toggle .icon-bar {
+        background-color: #aaa;
+    }
 
-html[data-theme="dark"] .nav > li > a {
-    color: #ccc;
-}
+    :root .nav > li > a {
+        color: #ccc;
+    }
 
-html[data-theme="dark"] .nav > li > a:hover,
-html[data-theme="dark"] .nav > li > a:focus {
-    color: #fff;
-}
+    :root .nav > li > a:hover,
+    :root .nav > li > a:focus {
+        color: #fff;
+    }
 
-html[data-theme="dark"] .nav .open>a,
-html[data-theme="dark"] .nav .open>a:hover,
-html[data-theme="dark"] .nav .open>a:focus {
-    background-color: #383838;
-    border-color: #444;
-}
+    :root .nav .open>a,
+    :root .nav .open>a:hover,
+    :root .nav .open>a:focus {
+        background-color: #383838;
+        border-color: #444;
+    }
 
-html[data-theme="dark"] .navbar-default .navbar-nav>.open>a,
-html[data-theme="dark"] .navbar-default .navbar-nav>.open>a:hover,
-html[data-theme="dark"] .navbar-default .navbar-nav>.open>a:focus {
-    background-color: #383838;
-    border-color: #444;
-}
-html[data-theme="dark"] .post-item {
-    border-bottom-color: #333;
-}
+    :root .navbar-default .navbar-nav>.open>a,
+    :root .navbar-default .navbar-nav>.open>a:hover,
+    :root .navbar-default .navbar-nav>.open>a:focus {
+        background-color: #383838;
+        border-color: #444;
+    }
 
-html[data-theme="dark"] .post-item .post-title h3 a {
-    color: #6db3f2;
-}
+    :root .post-item {
+        border-bottom-color: #333;
+    }
 
-html[data-theme="dark"] .post-item .post-title a:visited {
-    color: #8a7eb8;
-}
+    :root .post-item .post-title h3 a {
+        color: #6db3f2;
+    }
 
-html[data-theme="dark"] .post-item .post-meta span {
-    color: #999;
-}
+    :root .post-item .post-title a:visited {
+        color: #8a7eb8;
+    }
 
-html[data-theme="dark"] .post-item .post-meta a {
-    color: #999;
-}
+    :root .post-item .post-meta span {
+        color: #999;
+    }
 
-html[data-theme="dark"] .post-meta > span:not(:last-of-type)::after {
-    color: #444;
-}
+    :root .post-item .post-meta a {
+        color: #999;
+    }
 
-html[data-theme="dark"] .post-item .post-summary {
-    color: #ccc;
-}
+    :root .post-meta > span:not(:last-of-type)::after {
+        color: #444;
+    }
 
-html[data-theme="dark"] .post-item .post-summary pre {
-    background-color: #2a2a2a;
-    color: #ccc;
-}
+    :root .post-item .post-summary {
+        color: #ccc;
+    }
 
-html[data-theme="dark"] .post-item .post-summary .feature-image img {
-    border-color: #333;
-}
+    :root .post-item .post-summary pre {
+        background-color: #2a2a2a;
+        color: #ccc;
+    }
 
-html[data-theme="dark"] .dropdown-menu {
-    background-color: #2a2a2a;
-    border-color: #444;
-}
+    :root .post-item .post-summary .feature-image img {
+        border-color: #333;
+    }
 
-html[data-theme="dark"] .dropdown-menu > li > a {
-    color: #ccc;
-}
+    :root .dropdown-menu {
+        background-color: #2a2a2a;
+        border-color: #444;
+    }
 
-html[data-theme="dark"] .dropdown-menu > li > a:hover,
-html[data-theme="dark"] .dropdown-menu > li > a:focus {
-    background-color: #383838;
-    color: #fff;
-}
+    :root .dropdown-menu > li > a {
+        color: #ccc;
+    }
 
-html[data-theme="dark"] .dropdown-menu > .active > a {
-    color: #fff;
-}
+    :root .dropdown-menu > li > a:hover,
+    :root .dropdown-menu > li > a:focus {
+        background-color: #383838;
+        color: #fff;
+    }
 
-html[data-theme="dark"] #daily-picker {
-    color-scheme: dark;
-    background-color: #2a2a2a;
-    border-color: #444;
-    color: #ccc;
-}
+    :root .dropdown-menu > .active > a {
+        color: #fff;
+    }
 
-html[data-theme="dark"] .dropdown-menu .divider {
-    background-color: #444;
-}
+    :root #daily-picker {
+        background-color: #2a2a2a;
+        border-color: #444;
+        color: #ccc;
+    }
 
-html[data-theme="dark"] footer li,
-html[data-theme="dark"] footer li a {
-    color: #999;
-}
+    :root .dropdown-menu .divider {
+        background-color: #444;
+    }
 
-html[data-theme="dark"] .modal-content,
-html[data-theme="dark"] .modal-dialog {
-    background-color: #1a1a1a;
-}
+    :root footer li,
+    :root footer li a {
+        color: #999;
+    }
 
-html[data-theme="dark"] .modal .modal-dialog img {
-    background-color: #1a1a1a;
-}
+    :root .modal-content,
+    :root .modal-dialog {
+        background-color: #1a1a1a;
+    }
 
-html[data-theme="dark"] .github-corner svg {
-    fill: #c44; color: #1a1a1a;
-}
+    :root .modal .modal-dialog img {
+        background-color: #1a1a1a;
+    }
 
-html[data-theme="dark"] .tooltip-inner {
-    background-color: #444;
-    color: #ddd;
-}
+    :root .github-corner svg {
+        fill: #c44; color: #1a1a1a;
+    }
 
-html[data-theme="dark"] .tooltip.top .tooltip-arrow {
-    border-top-color: #444;
-}
+    :root .tooltip-inner {
+        background-color: #444;
+        color: #ddd;
+    }
 
-html[data-theme="dark"] .tooltip.bottom .tooltip-arrow {
-    border-bottom-color: #444;
-}
+    :root .tooltip.top .tooltip-arrow {
+        border-top-color: #444;
+    }
 
-html[data-theme="dark"] #search-modal .modal-content,
-html[data-theme="dark"] #search-modal form,
-html[data-theme="dark"] .search-results a {
-    border-color: #333;
-}
+    :root .tooltip.bottom .tooltip-arrow {
+        border-bottom-color: #444;
+    }
 
-html[data-theme="dark"] #search-modal input {
-    color: #d4d4d4;
-    color-scheme: dark;
-}
+    :root #search-modal .modal-content,
+    :root #search-modal form,
+    :root .search-results a {
+        border-color: #333;
+    }
 
-html[data-theme="dark"] #search-modal .close {
-    color: #ccc;
-    text-shadow: none;
-}
+    :root #search-modal input {
+        color: #d4d4d4;
+    }
 
-html[data-theme="dark"] .search-results a:hover,
-html[data-theme="dark"] .search-results a:focus {
-    background-color: #2a2a2a;
-}
+    :root #search-modal .close {
+        color: #ccc;
+        text-shadow: none;
+    }
 
-html[data-theme="dark"] .search-result-title, html[data-theme="dark"] .day-pager span {
-    color: #6db3f2;
-}
+    :root .search-results a:hover,
+    :root .search-results a:focus {
+        background-color: #2a2a2a;
+    }
 
-html[data-theme="dark"] .search-results a:visited .search-result-title {
-    color: #8a7eb8;
-}
+    :root .search-result-title,
+    :root .day-pager span {
+        color: #6db3f2;
+    }
 
-html[data-theme="dark"] .search-result-meta,
-html[data-theme="dark"] .search-status {
-    color: #999;
-}
+    :root .search-results a:visited .search-result-title {
+        color: #8a7eb8;
+    }
 
-html[data-theme="dark"] .search-result-meta > span:not(:last-of-type)::after {
-    color: #444;
+    :root .search-result-meta,
+    :root .search-status {
+        color: #999;
+    }
+
+    :root .search-result-meta > span:not(:last-of-type)::after {
+        color: #444;
+    }
 }

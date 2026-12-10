@@ -16,14 +16,6 @@
         <link rel="manifest" href="/static/manifest.json">
         <link href="/static/css/bootstrap.min.css" rel="stylesheet">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.2.0/css/font-awesome.css" integrity="sha512-YTuMx+CIxXa1l+j5aDPm98KFbVcYFNhlr2Auha3pwjHCF1lLbY9/ITQQlsUzdM1scW45kHC5KNib4mNa1IFvJg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
-        <script>
-            // Apply the theme immediately to prevent a flash: the user's explicit choice wins, otherwise follow the system
-            (function() {
-                var theme = localStorage.getItem('theme') ||
-                    (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-                document.documentElement.setAttribute('data-theme', theme);
-            })();
-        </script>
         <script type="text/javascript">
             // handle Ads inserted by ISP
             if (window !== top) top.location.href = window.location.href;
@@ -44,7 +36,8 @@
             gtag('js', new Date());
             gtag('config', 'G-D9ZBQ6B4QQ');
         </script>
-        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script>
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9393129008813908"
+                crossorigin="anonymous"></script>
     {% endblock head %}
 </head>
 <body>
@@ -94,7 +87,7 @@
                         {% endif %}
                     </ul>
                 </li>
-                {# Defaults to HN rank and All, until a hash or click picks otherwise #}
+                {# Defaults until a hash or click picks otherwise #}
                 <li class="sort-dropdown" data-order="asc">
                     <a class="dropdown-toggle" data-toggle="dropdown" aria-expanded="true" href="#">
                         Sort
@@ -144,11 +137,6 @@
                 <li id="lang-toggle">
                     <a href="{{ page_url(directory, 'en' if lang == 'zh' else 'zh') }}" title="{{ 'English' if lang == 'zh' else '中文' }}">
                         <i class="fa fa-language" aria-hidden="true"></i>
-                    </a>
-                </li>
-                <li id="theme-toggle">
-                    <a href="#" title="Toggle Dark Mode">
-                        <i class="fa fa-moon-o" aria-hidden="true"></i>
                     </a>
                 </li>
                 {# Archives never change, only the front page is worth polling #}
@@ -280,7 +268,6 @@
             <div class="post-summary">
                 {% if news.img_id %}
                     <a class="feature-image" href="/image/{{ news.img_id }}">
-                        {# Thanks to http://loading.io/ for the spinner #}
                         <img class="img-rounded" src="/image/{{ news.img_id }}"
                              alt="{{ news.image.url }}"
                              {% if news.image.width %}style="aspect-ratio: {{ news.image.width }} / {{ news.image.height }};"{% endif %}
@@ -296,12 +283,12 @@
                 <div style="clear: both;"></div>
             </div>
         </article>
-        {% if (not config.disable_ads) and (loop.index0 % 26 == 1 or loop.index0 == (news_list|length - 3)) %}
+        {% if (not config.disable_ads) and news_list|length > 3 and (loop.index0 % 26 == 1 or loop.index0 == (news_list|length - 3)) %}
             <article class="post-item ad" data-rank="{{ loop.index0 }}">
                 <ins class="adsbygoogle"
                      style="display:block"
                      data-ad-format="fluid"
-                     data-ad-layout-key="-et-7-f-rh+149"
+                     data-ad-layout-key="-et-6-l-rj+151"
                      data-ad-client="ca-pub-9393129008813908"
                      data-ad-slot="4020487288"></ins>
                 <script>

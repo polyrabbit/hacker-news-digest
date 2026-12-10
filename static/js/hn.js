@@ -5,30 +5,12 @@ if ('serviceWorker' in navigator) {
             [location.href, ...performance.getEntriesByType('resource').map(entry => entry.name)]));
     }
     navigator.serviceWorker.register('/sw.js');
-    // Sent when the page was shown from the cache and a newer copy has arrived
+    // sw.js asks for this when it served a stale copy
     navigator.serviceWorker.onmessage = event => event.data === 'reload' && location.reload();
-    // Refresh the saved copy hourly, so a later open over a slow network falls back to a recent one
+    // Keep the saved copy fresh, so a later slow open falls back to a recent one
     setInterval(() => navigator.serviceWorker.ready.then(registration => registration.active.postMessage([location.href])),
         60 * 60 * 1000);
 }
-
-// Theme toggle: the icon shows the theme a click switches to
-function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    $('#theme-toggle i').attr('class', theme === 'dark' ? 'fa fa-sun-o' : 'fa fa-moon-o');
-}
-applyTheme(document.documentElement.getAttribute('data-theme'));
-// Keep following the system scheme until the user picks a theme explicitly.
-// Use onchange because old Safari lacks addEventListener here, and the error would abort this script.
-matchMedia('(prefers-color-scheme: dark)').onchange = e => {
-    if (!localStorage.getItem('theme')) applyTheme(e.matches ? 'dark' : 'light');
-};
-$('#theme-toggle').click(e => {
-    e.preventDefault();
-    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
-    localStorage.setItem('theme', next);
-});
 
 function updateUrlHash(newParams) {
     const params = new URLSearchParams(window.location.hash.substring(1));
@@ -60,7 +42,7 @@ function applyAndRenderSort(sortBy, sortOrder = sortBy === 'rank' ? 'asc' : 'des
     const news = articles.filter(item => !isAd(item)).sort((a, b) => sign * (key(a) - key(b)) || sortKeys.rank(a) - sortKeys.rank(b));
     articles.forEach((item, index) => isAd(item) && news.splice(index, 0, item));  // Ads keep their slots
     $(news).insertBefore('.container > footer');
-    // Mark the current key, its order picks the arrow beside it
+    // Mark the current key, whose order the CSS draws as an arrow
     $('.sort-dropdown').attr('data-order', sortOrder)
         .find('li').removeClass('active').has(`[data-sort="${sortBy}"]`).addClass('active');
     updateUrlHash({sort: sortBy, order: sortOrder});
@@ -71,12 +53,13 @@ function applyAndRenderFilter(topN) {
     // Mark the current choice, All carries -1
     $('.filter-dropdown li').removeClass('active')
         .filter((i, li) => parseInt($('a', li).data('top')) === (all ? -1 : topN)).addClass('active');
+    const stories = $('article').not('.ad');
     if (all) {
-        $('article').show();
+        stories.show();
         return;
     }
 
-    let points = $.map($('article'), function (e) {
+    let points = $.map(stories, function (e) {
         return parseInt($(e).find('.post-meta .score').text() || 0);
     }).sort(function (a, b) {
         return b - a;
@@ -87,16 +70,10 @@ function applyAndRenderFilter(topN) {
         threshold = points[topN - 1];
     }
 
-    $('article').each(function () {
+    stories.each(function () {
         let scoreDom = $(this).find('.post-meta .score');
-        if (!scoreDom.length) {
-            return; // ads
-        }
-        let point = parseInt(scoreDom.text() || 0);
-        if (point >= threshold) {
-            $(this).show();
-        } else {
-            $(this).hide();
+        if (scoreDom.length) {
+            $(this).toggle(parseInt(scoreDom.text() || 0) >= threshold);
         }
     });
 }
@@ -126,7 +103,6 @@ function setupFilterHandlers() {
     });
 }
 
-// Initial setup on page load
 $(function () {
     setupSortHandlers();
     setupFilterHandlers();
@@ -143,7 +119,6 @@ $(function () {
         applyAndRenderFilter(parseInt(filterBy));
     }
 
-    // Apply sorting from hash
     const sortBy = urlParams.get('sort');
     if (sortBy) {
         applyAndRenderSort(sortBy, urlParams.get('order') || undefined);
@@ -195,8 +170,8 @@ $(document).keydown(e => {
     const link = $(`.day-pager .${side} a`)[0];
     if (link) location.href = link.href;
 });
-// Submit times read like "3 hours ago", as humanize-duration did with largest: 1 and round: true. The time is split
-// into units, then rounded from the smallest unit up, each carried into the next larger one, down to a single unit
+// Submit times read like "3 hours ago": the time is split into units, then rounded from the smallest up, each
+// carried into the next one
 const timeUnits = [['year', 31557600000], ['month', 2629800000], ['week', 604800000], ['day', 86400000],
     ['hour', 3600000], ['minute', 60000], ['second', 1000]];
 const relativeTime = new Intl.RelativeTimeFormat('en', {numeric: 'always'});
@@ -223,7 +198,6 @@ function timeAgo(ms) {
 $('.last-updated').each((index, item) => {
     $(item).find('span').text(timeAgo(new Date() - new Date($(item).data('submitted'))));
 });
-// last-updated tooltip
 $(function () {
     let lastUpdate = $('li.last-updated[data-toggle="tooltip"]');
     lastUpdate.prop('title', new Date(lastUpdate.data('submitted')).toLocaleString());
@@ -265,8 +239,7 @@ if (!('Notification' in window && 'serviceWorker' in navigator && 'showNotificat
         const hot = hotStories(new DOMParser().parseFromString(html, 'text/html'));
         const fresh = hot.filter((i, item) => !notified.has($(item).find('.post-url').attr('href')));
         console.debug(`Story poll found ${hot.length} stories over ${HOT} points, ${fresh.length} to notify`);
-        // Phones list each notification apart, and a burst of them may get the site flagged as spam by Chrome.
-        // So send a few a round, top ranked first; the rest may come in later rounds
+        // Phones list each apart, and a burst may get the site flagged as spam, so send a few a round, top first
         fresh.slice(0, 3).each((i, item) => {
             $(item).find('[hidden]').remove();  // English originals of a translated page, text() would join them in
             const link = $(item).find('.post-url'), url = link.attr('href'), id = $(item).find('h3').attr('id');
@@ -295,7 +268,6 @@ $('.original-toggle button').click(function () {
         .find('.post-url > [lang], .post-summary > [lang]').prop('hidden', (i, hidden) => !hidden);
 });
 
-// feature-image modal
 function PreviewImage(src) {
     $('#img-preview-modal img').attr('src', src);
     $('#img-preview-modal').modal();
@@ -312,7 +284,7 @@ function imageFallBack() {
     img.data('original') ? img.closest('.feature-image').remove() : img.data('original', true).attr('src', this.alt);
 }
 $('.feature-image img').on('error', imageFallBack).filter((i, img) => img.complete && !img.naturalWidth).each(imageFallBack);
-// Load feature-image later
+// Stop deferring images after half a minute, so a long read still shows them
 setTimeout(() => {
     $('.post-item img').attr('loading', 'eager');
 }, 30 * 1000);
@@ -369,8 +341,8 @@ if (searchModal.length) {
 
     // What had the focus before the search opened, and a story on this very page to jump to once it closes
     let opener, target;
-    // Opening is local, so the click answers at once whatever the network. Until Bootstrap loads the link searches
-    // with Google, and as dialogs cannot stack, none opens over another, e.g. the image preview
+    // The click answers at once, whatever the network. Until Bootstrap loads, the link searches with Google;
+    // as dialogs cannot stack, none opens over another, e.g. the image preview
     const open = e => {
         if (!$.fn.modal) return;
         e.preventDefault();
@@ -460,9 +432,8 @@ if (searchModal.length) {
         return stories.sort((a, b) => hit(b) - hit(a));
     }
 
-    // Pages are indexed as Markdown, a story starts at its title heading. Text before the first heading is
-    // the end of a story cut off by the chunking, and a story without its permalink cannot be linked to.
-    // The permalink is the first link to a daily page of this site, a link of the story elsewhere may look alike
+    // Pages are indexed as Markdown and a story starts at its title heading, so text before the first one is the
+    // tail of a story the chunking cut off. A story needs its permalink, the first link to one of our daily pages
     const permalinkPattern = new RegExp(`\\]\\((https?://${site.replaceAll('.', '\\.')}/daily/(\\d{4}-\\d{2}-\\d{2})/(?:zh)?#([^)\\s]+))\\)`);
     function parseStories(markdown) {
         return markdown.split(/^### /m).slice(1).map(block => {

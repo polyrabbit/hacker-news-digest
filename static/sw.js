@@ -28,7 +28,6 @@ self.addEventListener('notificationclick', event => {
     const {page, comments} = event.notification.data;
     if (event.action === 'comments') return event.waitUntil(clients.openWindow(comments));
     const url = new URL(page, location.origin).href;
-    // Jump to the story in a tab already on that page, or open one
     event.waitUntil(clients.matchAll({type: 'window'}).then(tabs => {
         const tab = tabs.find(client => pageKey(client.url) === pageKey(url));
         return tab ? tab.focus().then(tab => tab.navigate(url)) : clients.openWindow(url);
@@ -50,6 +49,9 @@ const pageKey = href => {
     return url.origin + url.pathname;  // Ignore queries like ?utm_source=pwa
 };
 
+// When the page was generated, as shown in its footer
+const builtAt = response => response.text().then(html => html.match(/Last updated: <span>([^<]*)/)?.[1]);
+
 async function networkFirst(event) {
     const key = pageKey(event.request.url);
     const network = fetch(event.request);
@@ -62,9 +64,11 @@ async function networkFirst(event) {
     } catch {
         const cached = await caches.match(key, {cacheName: PAGES});
         if (!cached) return network;
-        // Once a different copy is saved, reload the page into it; comparing ETags stops reloading over the same copy
+        // Reload into a newer copy once saved. Pages carry no ETag, and Cloudflare scrambles emails in every
+        // response, so the footer's build time tells copies apart without reload loops
+        const stale = cached.clone();
         event.waitUntil(saved.then(() => network)
-            .then(response => response.ok && response.headers.get('etag') !== cached.headers.get('etag')
+            .then(async response => response.ok && await builtAt(response) !== await builtAt(stale)
                 && self.clients.get(event.resultingClientId))
             .then(client => client && client.postMessage('reload')).catch(() => {}));
         return cached;
